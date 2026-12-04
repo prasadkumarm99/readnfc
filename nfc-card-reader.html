@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101827">
+  <title>NFC Card Reader</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1220;
+      --panel: #121d2e;
+      --panel2: #172438;
+      --text: #edf4ff;
+      --muted: #9aabc2;
+      --line: #26364d;
+      --accent: #69a7ff;
+      --accent2: #347de0;
+      --good: #42d39b;
+      --bad: #ff7777;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; padding: 24px 16px 40px;
+      background: radial-gradient(ellipse at 50% -15%, #1d3558 0, var(--bg) 55%);
+      color: var(--text); font: 16px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    .wrap { width: 100%; max-width: 620px; margin: 0 auto; }
+    header { text-align: center; margin: 12px 0 26px; }
+    .logo {
+      display: inline-grid; place-items: center; width: 62px; height: 62px;
+      border: 1px solid #35547a; border-radius: 20px; background: #172b46;
+      color: var(--accent); font-size: 30px; margin-bottom: 12px;
+    }
+    h1 { font-size: clamp(27px, 6vw, 34px); letter-spacing: -.8px; margin: 0; }
+    header p { margin: 7px 0 0; color: var(--muted); }
+    .card {
+      background: linear-gradient(155deg, rgba(23,36,56,.98), rgba(16,27,43,.98));
+      border: 1px solid var(--line); border-radius: 22px; padding: 22px;
+      box-shadow: 0 18px 55px rgba(0,0,0,.22); margin-bottom: 16px;
+    }
+    .scan-area { text-align: center; padding: 28px 18px 22px; }
+    .nfc-icon {
+      width: 116px; height: 116px; display: grid; place-items: center; margin: 0 auto 18px;
+      border: 1px solid #345174; border-radius: 50%; background: #142944;
+      color: var(--accent); font-size: 52px; position: relative;
+    }
+    .nfc-icon.scanning { animation: pulse 1.5s infinite; }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(105,167,255,.3); }
+      70% { box-shadow: 0 0 0 18px rgba(105,167,255,0); }
+      100% { box-shadow: 0 0 0 0 rgba(105,167,255,0); }
+    }
+    .scan-area h2 { font-size: 20px; margin: 0 0 5px; }
+    .scan-area p { color: var(--muted); margin: 0 auto 20px; max-width: 390px; font-size: 14px; }
+    button {
+      border: 0; border-radius: 12px; padding: 13px 19px; min-height: 48px;
+      font: 600 15px system-ui, sans-serif; cursor: pointer; transition: .18s ease;
+    }
+    button:focus-visible { outline: 3px solid #a8ceff; outline-offset: 3px; }
+    button:disabled { opacity: .55; cursor: not-allowed; }
+    .primary { color: #071426; background: linear-gradient(135deg, #8bc0ff, #5598f0); width: 100%; }
+    .primary:not(:disabled):active { transform: scale(.985); }
+    .secondary { color: var(--text); background: #243750; border: 1px solid #38516f; }
+    .status {
+      display: flex; align-items: flex-start; gap: 10px; padding: 13px 14px;
+      border-radius: 12px; background: #101b2b; border: 1px solid var(--line);
+      color: var(--muted); font-size: 13px; margin-top: 17px; text-align: left;
+    }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: #91a2b8; flex: 0 0 auto; margin-top: 5px; }
+    .status.success .dot { background: var(--good); }
+    .status.error .dot { background: var(--bad); }
+    .status.scanning .dot { background: var(--accent); }
+    .section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+    .section-head h2 { font-size: 17px; margin: 0; }
+    .section-head button { min-height: 36px; padding: 7px 12px; font-size: 13px; }
+    .empty { text-align: center; color: var(--muted); padding: 22px 8px 12px; font-size: 14px; }
+    .record {
+      border: 1px solid var(--line); border-radius: 13px; padding: 13px;
+      background: rgba(8,16,28,.38); margin-top: 10px; min-width: 0;
+    }
+    .record-top { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 7px; }
+    .tag { font-size: 11px; font-weight: 700; color: #a9ceff; background: #1b3656; border-radius: 6px; padding: 3px 7px; }
+    .record small { color: var(--muted); }
+    .record pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0 0; font: 13px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace; color: #e0eaff; }
+    .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+    .meta div { background: rgba(8,16,28,.38); border: 1px solid var(--line); border-radius: 11px; padding: 10px 12px; min-width: 0; }
+    .meta span { display: block; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .5px; }
+    .meta strong { display: block; font-size: 13px; overflow-wrap: anywhere; margin-top: 3px; }
+    .actions { display: flex; gap: 9px; margin-top: 14px; }
+    .actions button { flex: 1; }
+    .hint { color: var(--muted); font-size: 12px; margin: 16px 3px 0; text-align: center; }
+    @media (max-width: 420px) {
+      body { padding: 15px 12px 30px; }
+      .card { padding: 17px; border-radius: 18px; }
+      .scan-area { padding: 22px 8px 17px; }
+      .meta { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <div class="logo" aria-hidden="true">⌁</div>
+      <h1>NFC Card Reader</h1>
+      <p>Read NFC tags and view their supported data</p>
+    </header>
+
+    <section class="card scan-area">
+      <div class="nfc-icon" id="nfcIcon" aria-hidden="true">⌁</div>
+      <h2 id="scanTitle">Ready to scan</h2>
+      <p id="scanDescription">Tap the button, then hold an NFC card near the back of your phone.</p>
+      <button class="primary" id="scanButton">Start NFC Scan</button>
+      <div class="status" id="status" role="status" aria-live="polite">
+        <span class="dot"></span><span id="statusText">Checking NFC support…</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="section-head">
+        <h2>Scan results</h2>
+        <span id="recordCount" class="tag">0 records</span>
+      </div>
+      <div id="results" class="empty">Your scanned card data will appear here.</div>
+      <div class="meta" id="cardMeta" hidden>
+        <div><span>Serial number</span><strong id="serialNumber">—</strong></div>
+        <div><span>Records found</span><strong id="metaCount">0</strong></div>
+        <div><span>Last scanned</span><strong id="scanTime">—</strong></div>
+        <div><span>Technology</span><strong>Web NFC / NDEF</strong></div>
+      </div>
+      <div class="actions">
+        <button class="secondary" id="copyButton" disabled>Copy data</button>
+        <button class="secondary" id="clearButton">Clear results</button>
+      </div>
+    </section>
+    <p class="hint">Your scan data stays in this page. This app does not upload card contents to a server.</p>
+  </main>
+
+  <script>
+    const scanButton = document.getElementById('scanButton');
+    const statusBox = document.getElementById('status');
+    const statusText = document.getElementById('statusText');
+    const nfcIcon = document.getElementById('nfcIcon');
+    const scanTitle = document.getElementById('scanTitle');
+    const scanDescription = document.getElementById('scanDescription');
+    const results = document.getElementById('results');
+    const recordCount = document.getElementById('recordCount');
+    const copyButton = document.getElementById('copyButton');
+    const clearButton = document.getElementById('clearButton');
+    const cardMeta = document.getElementById('cardMeta');
+
+    let reader = null;
+    let controller = null;
+    let scannedData = '';
+
+    function setStatus(message, type = '') {
+      statusText.textContent = message;
+      statusBox.className = 'status' + (type ? ' ' + type : '');
+    }
+
+    function decodeRecord(record) {
+      const decoder = new TextDecoder(record.encoding || 'utf-8');
+      const payload = record.data ? new Uint8Array(record.data) : new Uint8Array();
+      let value = '';
+
+      try {
+        if (record.recordType === 'text') {
+          value = decoder.decode(payload);
+          if (record.lang) value += '\\nLanguage: ' + record.lang;
+        } else if (record.recordType === 'url') {
+          value = decoder.decode(payload);
+        } else if (record.recordType === 'mime' || record.recordType === 'unknown' ||
+                   record.recordType === 'absolute-url' || record.recordType === 'smart-poster') {
+          value = decoder.decode(payload);
+          if (!value || /[\\x00-\\x08\\x0E-\\x1F]/.test(value)) {
+            value = Array.from(payload).map(b => b.toString(16).padStart(2, '0')).join(' ');
+          }
+        } else {
+          value = Array.from(payload).map(b => b.toString(16).padStart(2, '0')).join(' ');
+        }
+      } catch (_) {
+        value = Array.from(payload).map(b => b.toString(16).padStart(2, '0')).join(' ');
+      }
+
+      return {
+        type: record.recordType || 'unknown',
+        mediaType: record.mediaType || '',
+        id: record.id || '',
+        value: value || '(Empty record)'
+      };
+    }
+
+    function addRecord(item, index) {
+      const article = document.createElement('article');
+      article.className = 'record';
+
+      const top = document.createElement('div');
+      top.className = 'record-top';
+
+      const tag = document.createElement('span');
+      tag.className = 'tag';
+      tag.textContent = item.type.toUpperCase();
+
+      const number = document.createElement('small');
+      number.textContent = 'Record ' + (index + 1);
+      top.append(tag, number);
+
+      const content = document.createElement('pre');
+      content.textContent = item.value;
+
+      article.append(top);
+      if (item.mediaType) {
+        const mime = document.createElement('small');
+        mime.textContent = 'MIME: ' + item.mediaType;
+        article.append(mime);
+      }
+      if (item.id) {
+        const recordId = document.createElement('small');
+        recordId.textContent = 'ID: ' + item.id;
+        article.append(recordId);
+      }
+      article.append(content);
+      results.append(article);
+    }
+
+    function showMessage(message) {
+      results.className = 'empty';
+      results.textContent = message;
+    }
+
+    function handleReading(event) {
+      const records = [];
+      for (const record of event.message.records) records.push(decodeRecord(record));
+
+      results.replaceChildren();
+      results.className = '';
+      if (records.length) records.forEach(addRecord);
+      else showMessage('This tag was detected, but it contains no readable NDEF records.');
+
+      const serial = event.serialNumber || 'Not provided by tag';
+      document.getElementById('serialNumber').textContent = serial;
+      document.getElementById('metaCount').textContent = records.length;
+      document.getElementById('scanTime').textContent = new Date().toLocaleString();
+      cardMeta.hidden = false;
+      recordCount.textContent = records.length + (records.length === 1 ? ' record' : ' records');
+
+      scannedData = [
+        'NFC Card Scan',
+        'Serial number: ' + serial,
+        'Scanned: ' + new Date().toLocaleString(),
+        ...records.map((r, i) => `Record ${i + 1} (${r.type})${r.mediaType ? ' [' + r.mediaType + ']' : ''}:\\n${r.value}`)
+      ].join('\\n\\n');
+      copyButton.disabled = false;
+      scanTitle.textContent = 'Card detected!';
+      scanDescription.textContent = 'NFC tag read successfully. You can scan another card at any time.';
+      setStatus('NFC tag read successfully.', 'success');
+    }
+
+    async function startScan() {
+      if (!('NDEFReader' in window)) {
+        setStatus('Web NFC is not available. Use a supported Android device with Chrome over HTTPS.', 'error');
+        scanTitle.textContent = 'NFC not supported';
+        return;
+      }
+
+      try {
+        reader = new NDEFReader();
+        controller = new AbortController();
+        await reader.scan({ signal: controller.signal });
+
+        scanButton.textContent = 'Stop scanning';
+        scanButton.dataset.scanning = 'true';
+        nfcIcon.classList.add('scanning');
+        scanTitle.textContent = 'Scanning for a card…';
+        scanDescription.textContent = 'Hold your NFC card close to the NFC area on the back of your phone.';
+        setStatus('Scanning. Keep your card near the phone.', 'scanning');
+
+        reader.addEventListener('reading', handleReading);
+        reader.addEventListener('readingerror', () => {
+          setStatus('The tag was detected, but its NDEF message could not be read. Try again.', 'error');
+        });
+        controller.signal.addEventListener('abort', () => {
+          scanButton.textContent = 'Start NFC Scan';
+          delete scanButton.dataset.scanning;
+          nfcIcon.classList.remove('scanning');
+          scanTitle.textContent = 'Ready to scan';
+          scanDescription.textContent = 'Tap the button, then hold an NFC card near the back of your phone.';
+          setStatus('Scanning stopped.');
+        }, { once: true });
+      } catch (error) {
+        if (error.name === 'AbortError') return;
+        const message = error.name === 'NotAllowedError'
+          ? 'NFC permission was denied. Allow NFC access in your browser and try again.'
+          : error.name === 'NotSupportedError'
+            ? 'NFC scanning is not supported on this device.'
+            : error.message || 'Could not start NFC scanning.';
+        setStatus(message, 'error');
+        scanTitle.textContent = 'Unable to start scan';
+      }
+    }
+
+    function stopScan() {
+      if (controller) controller.abort();
+      controller = null;
+      reader = null;
+    }
+
+    scanButton.addEventListener('click', () => {
+      if (scanButton.dataset.scanning === 'true') stopScan();
+      else startScan();
+    });
+
+    copyButton.addEventListener('click', async () => {
+      if (!scannedData) return;
+      try {
+        await navigator.clipboard.writeText(scannedData);
+        setStatus('Scan data copied to clipboard.', 'success');
+      } catch (_) {
+        setStatus('Clipboard access was blocked by the browser. Select and copy the result manually.', 'error');
+      }
+    });
+
+    clearButton.addEventListener('click', () => {
+      scannedData = '';
+      results.replaceChildren();
+      showMessage('Your scanned card data will appear here.');
+      cardMeta.hidden = true;
+      recordCount.textContent = '0 records';
+      copyButton.disabled = true;
+      setStatus('Results cleared.');
+      scanTitle.textContent = 'Ready to scan';
+    });
+
+    if (!('NDEFReader' in window)) {
+      setStatus('This browser/device does not expose Web NFC. Try Chrome on Android using HTTPS.', 'error');
+    } else {
+      setStatus('NFC is available. Tap Start NFC Scan when ready.', 'success');
+    }
+  </script>
+</body>
+</html>
